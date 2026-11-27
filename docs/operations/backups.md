@@ -33,6 +33,11 @@ journalctl --user -u solar-backup.service -n 30
    `chmod 600 .env.backup.local`.
 3. Preencher endpoint, bucket e credenciais localmente; não enviar segredos no
    chat nem adicioná-los ao Git. Alterar `BACKUP_R2_ENABLED=true`.
+   Alternativamente, definir `R2_CREDENTIALS_FILE` com o caminho absoluto de um
+   arquivo privado existente. Remover endpoint/chaves vazias ou de exemplo da
+   configuração local quando forem fornecidos pelo arquivo compartilhado.
+   Também são aceitas as chaves `LITESTREAM_ACCESS_KEY_ID` e
+   `LITESTREAM_SECRET_ACCESS_KEY`; nenhum segredo precisa ser duplicado.
 4. Executar `npm run backup` e confirmar **R2 upload completed**. Uma falha de
    envio retorna erro, mas preserva a cópia local já criada.
 5. Configurar no bucket uma regra de ciclo de vida para o prefixo `solar/`,

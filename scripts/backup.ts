@@ -5,10 +5,13 @@ import { createBackup } from "../src/backup.ts";
 
 loadEnv(); loadEnv(".env.backup.local");
 try {
+  if (process.env.R2_CREDENTIALS_FILE) process.loadEnvFile(process.env.R2_CREDENTIALS_FILE);
   const copy = await createBackup(process.env.DB_PATH || "data/solar.db", process.env.BACKUP_DIR || "data/backups", Number(process.env.BACKUP_KEEP || 30));
   console.log(`Local backup verified: ${copy.name}; SHA256 ${copy.sha256}`);
   if (process.env.BACKUP_R2_ENABLED === "true") {
-    const { R2_ENDPOINT: endpoint, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
+    const { R2_ENDPOINT: endpoint, R2_BUCKET: bucket } = process.env;
+    const accessKeyId = process.env.R2_ACCESS_KEY_ID || process.env.LITESTREAM_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY || process.env.LITESTREAM_SECRET_ACCESS_KEY;
     if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) throw new Error("R2 backup enabled but configuration is incomplete; local copy retained");
     const url = new URL(endpoint);
     if (url.protocol !== "https:" || !/^[a-z0-9.-]+\.r2\.cloudflarestorage\.com$/.test(url.hostname) || url.username || url.password || url.search || url.hash || url.pathname !== "/") throw new Error("Invalid R2 endpoint");
