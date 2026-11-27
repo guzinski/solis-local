@@ -22,6 +22,13 @@ npm start                      # dashboard on http://<this-machine>:3100
 
 Give the stick a DHCP reservation in your router so its address doesn't change.
 
+**Where to run it.** Any always-on Linux machine on the same LAN as the stick
+works: a small home server, a VM or a container. A Windows PC under WSL also works
+but stops when the PC sleeps or shuts down. The Windows-only pieces
+(`deploy/windows-*.ps1`, desktop toast alerts) apply only to WSL hosts. Run one
+reader at a time: the stick handles a second Modbus client badly, so a development
+copy on another machine must not poll the same stick while production does.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `STICK_HOST` | — | Datalogger IP (required) |
@@ -185,8 +192,9 @@ public dashboard port or web proxy is needed.
 
 The current dashboard has no application login. Access over this route relies
 on the WireGuard peer keys and firewall rules. Keep port 3100 private; do not
-forward it from the VPS's public interface. The PC, WSL, monitor and home tunnel
-must stay running for remote access. Treat phone profile files and QR codes as
+forward it from the VPS's public interface. The machine running the monitor and
+the home tunnel must stay running for remote access (on a Windows/WSL host, that
+means the PC and WSL too). Treat phone profile files and QR codes as
 credentials; keep them out of this repository and chat logs.
 
 ## Privacy
