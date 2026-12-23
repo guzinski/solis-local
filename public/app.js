@@ -165,7 +165,7 @@ function linkStatus(live) {
 function renderSources(live, solisPower) {
   const cloud = live.hoymiles;
   $("sources").hidden = $("solis-title").hidden = cloud === undefined;
-  if (cloud === undefined) return;
+  if (cloud === undefined) return null;
   $("cloud-status").textContent = cloud ? t("cloudTime", {time:time(cloud.ts)}) : t("cloudDown");
   const r = live.reading;
   const sameDay = r && dayKey(new Date(r.ts)) === dayKey(new Date(live.now));
@@ -176,14 +176,16 @@ function renderSources(live, solisPower) {
     [t("year"), sameDay ? r.yearKwh : null, cloud?.yearKwh, energy],
     [t("lifetime"), r?.totalKwh, cloud?.totalKwh, energy],
   ];
-  $("source-values").replaceChildren(...rows.map(([label, a, b, format]) => {
+  const totals = rows.map(([, a, b]) => a == null || b == null ? null : a + b);
+  $("source-values").replaceChildren(...rows.map(([label, a, b, format], index) => {
     const row = document.createElement("tr");
     row.insertCell().textContent = label;
-    for (const value of [a, b, a == null || b == null ? null : a + b]) {
+    for (const value of [a, b, totals[index]]) {
       row.insertCell().textContent = text(format(value));
     }
     return row;
   }));
+  return {acW: totals[0], todayKwh: totals[1]};
 }
 
 function renderLive(live) {
@@ -196,33 +198,36 @@ function renderLive(live) {
 
   const r = live.reading;
   const online = live.link.online;
-  $("now-label").textContent = online ? t("outputNow") : t("lastOutput");
-  document.querySelector(".hero").classList.toggle("stale", !online);
   // Offline at night really is 0 W; offline in daylight means we don't know.
   const asleep = Boolean(status.asleep);
   const solisPower = r && live.link.checked ? (online ? r.acW : asleep ? 0 : null) : null;
-  renderSources(live, solisPower);
-  $("now-power").innerHTML = withUnit(power(solisPower));
-  $("now-sub").textContent = r
+  const combined = renderSources(live, solisPower);
+  const output = combined ? combined.acW : solisPower;
+  $("now-label").textContent = combined || online ? t("outputNow") : t("lastOutput");
+  document.querySelector(".hero").classList.toggle("stale", combined ? output == null : !online);
+  $("now-power").innerHTML = withUnit(power(output));
+  $("now-sub").textContent = combined
+    ? `Solis ${text(power(solisPower))} · Hoymiles ${text(power(live.hoymiles?.acW))}`
+    : r
     ? online
       ? t("solarInput", {power: text(power(r.pvW)), time: time(r.ts)})
       : asleep || Date.now() - r.ts < 15 * 60_000
         ? t("lastReadingAt", {day:dayLabel(dayKey(new Date(r.ts))).toLocaleLowerCase(locale), time:time(r.ts), power:text(power(r.acW))})
         : t("outage", {duration:duration(Date.now() - r.ts)})
     : t("noReadingsYet");
-  $("today-kwh").innerHTML = withUnit(energy(r ? live.todayKwh : null));
-  $("yesterday").textContent = r ? t("yesterdayValue", {value:text(energy(r.yesterdayKwh))}) : " ";
+  $("today-kwh").innerHTML = withUnit(energy(combined ? combined.todayKwh : r ? live.todayKwh : null));
+  $("yesterday").textContent = combined ? "Solis + Hoymiles" : r ? t("yesterdayValue", {value:text(energy(r.yesterdayKwh))}) : " ";
   $("month-kwh").innerHTML = withUnit(energy(r?.monthKwh));
   $("last-month").textContent = r ? t("lastMonthValue", {value:text(energy(r.lastMonthKwh))}) : " ";
   $("year-kwh").innerHTML = withUnit(energy(r?.yearKwh));
   $("last-year").textContent = r && r.lastYearKwh > 0 ? t("lastYearValue", {value:text(energy(r.lastYearKwh))}) : t("firstYear");
   $("total-kwh").innerHTML = withUnit(energy(r?.totalKwh));
-  setYield("today-yield", r ? live.todayKwh : null);
+  setYield("today-yield", !combined && r ? live.todayKwh : null);
   setYield("month-yield", r?.monthKwh);
   setYield("year-yield", r?.yearKwh);
   setYield("total-yield", r?.totalKwh);
   $("capacity").textContent = live.plantKwp ? t("installed", {value:number.format(live.plantKwp)}) : t("sinceInstall");
-  const showMeter = Boolean(live.plantKwp && r && online);
+  const showMeter = Boolean(!combined && live.plantKwp && r && online);
   $("meter").hidden = !showMeter;
   if (showMeter) {
     const pct = (r.acW / (live.plantKwp * 1000)) * 100;

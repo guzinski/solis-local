@@ -18,17 +18,6 @@
   </header>
 
   <main>
-    <section id="sources" class="card" hidden>
-      <h2>Solis + Hoymiles</h2>
-      <p class="card-sub" id="cloud-status"></p>
-      <div class="table-view"><div class="scroll">
-        <table>
-          <thead><tr><th data-i18n="period">Period</th><th>Solis</th><th>Hoymiles</th><th data-i18n="combined">Combined</th></tr></thead>
-          <tbody id="source-values"></tbody>
-        </table>
-      </div></div>
-    </section>
-    <h2 id="solis-title" hidden>Solis</h2>
     <section class="hero card" aria-labelledby="now-label">
       <div class="hero-main">
         <p id="now-label" class="eyebrow" data-i18n="outputNow">Output now</p>
@@ -47,6 +36,17 @@
       </div>
     </section>
 
+    <section id="sources" class="card" hidden>
+      <h2>Solis + Hoymiles</h2>
+      <p class="card-sub" id="cloud-status"></p>
+      <div class="table-view"><div class="scroll">
+        <table>
+          <thead><tr><th data-i18n="period">Period</th><th>Solis</th><th>Hoymiles</th><th data-i18n="combined">Combined</th></tr></thead>
+          <tbody id="source-values"></tbody>
+        </table>
+      </div></div>
+    </section>
+    <h2 id="solis-title" hidden>Solis</h2>
     <section class="tiles" aria-label="Energy totals" data-i18n-aria="totals">
       <div class="tile card"><p class="eyebrow" data-i18n="month">This month</p><p class="tile-value" id="month-kwh">—</p><p class="tile-sub yield" id="month-yield" hidden></p><p class="tile-sub" id="last-month">&nbsp;</p></div>
       <div class="tile card"><p class="eyebrow" data-i18n="year">This year</p><p class="tile-value" id="year-kwh">—</p><p class="tile-sub yield" id="year-yield" hidden></p><p class="tile-sub" id="last-year">&nbsp;</p></div>
