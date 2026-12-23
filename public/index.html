@@ -97,7 +97,7 @@
         <table class="kv" id="strings"><tbody></tbody></table>
         <div id="string-history" class="string-history" hidden>
           <div class="card-head">
-            <div><h3 id="string-history-title"></h3><p class="card-sub" data-i18n="stringPowerDay">DC input power through the day</p></div>
+            <div><h3 id="string-history-title"></h3><p class="card-sub" id="string-description" data-i18n="stringPowerDay">DC input power through the day</p></div>
             <button type="button" id="string-close" class="string-action" data-i18n="close">Close</button>
           </div>
           <div class="day-nav period-nav">
@@ -108,7 +108,7 @@
           <p id="string-message" role="status" hidden></p>
           <button type="button" id="string-retry" class="string-action" data-i18n="retry" hidden>Try again</button>
           <div class="chart" id="string-chart" hidden></div>
-          <p class="chart-note" data-i18n="stringHistoryNote">Calculated from recorded voltage × current. Only locally recorded samples are available.</p>
+          <p class="chart-note" id="string-note" data-i18n="stringHistoryNote">Calculated from recorded voltage × current. Only locally recorded samples are available.</p>
         </div>
       </section>
       <section class="card" aria-labelledby="inverter-title">

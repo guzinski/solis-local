@@ -1,7 +1,8 @@
+import { DatabaseSync } from "node:sqlite";
 import * as crypto from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudClient, parseCloud } from "../src/hoymiles.ts";
+import { cloudClient, cloudCurve, parseCloud } from "../src/hoymiles.ts";
 
 test("cloud station counters are Wh, preserve zero and reject missing telemetry", () => {
   const {ts, ...data} = parseCloud({real_power: "0", today_eq: "1250", month_eq: null, year_eq: "", total_eq: 50000});
@@ -61,4 +62,16 @@ test("refused access does not expose the vendor response or retry credentials", 
   });
   await assert.rejects(client.stations(), /^Error: Falha ao iniciar sessão/);
   assert.equal(attempts, 1);
+});
+
+test("Hoymiles AC history isolates stations and dates, keeps zero and skips missing power", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE hoymiles_readings(sid INTEGER, ts INTEGER, day TEXT, ac_w REAL);
+      INSERT INTO hoymiles_readings VALUES
+        (1, 30, '2026-12-23', 0), (1, 10, '2026-12-23', 167.1), (1, 20, '2026-12-23', NULL),
+        (2, 10, '2026-12-23', 500), (1, 40, '2026-12-24', 600);`);
+    assert.deepEqual(cloudCurve(db, 1, "2026-12-23"), [[10, 167.1], [30, 0]]);
+    assert.deepEqual(cloudCurve(db, 1, "2026-12-22"), []);
+  } finally { db.close(); }
 });

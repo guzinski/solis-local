@@ -1,5 +1,9 @@
 export const messages = {
   "en-US": {
+    "cloudPowerDay": "Hoymiles AC output through the day",
+    "cloudHistoryNote": "Total AC power reported by S-Miles Cloud at each local query.",
+    "cloudHistoryOpen": "View Hoymiles power history",
+    "acOutput": "AC output",
     "combined": "Combined",
     "cloudTime": "S-Miles station queried at {time} · readings may be delayed",
     "cloudDown": "Waiting for S-Miles Cloud data",
@@ -101,6 +105,10 @@ export const messages = {
     "setupError": "Unable to complete the request. Try again."
   },
   "pt-BR": {
+    "cloudPowerDay": "Potência de saída do Hoymiles ao longo do dia",
+    "cloudHistoryNote": "Potência CA total informada pela S-Miles Cloud a cada consulta local.",
+    "cloudHistoryOpen": "Ver histórico de potência do Hoymiles",
+    "acOutput": "Saída CA",
     "combined": "Soma",
     "cloudTime": "Usina S-Miles consultada às {time} · pode haver atraso nas medições",
     "cloudDown": "Aguardando dados da S-Miles Cloud",

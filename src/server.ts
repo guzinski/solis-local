@@ -11,7 +11,7 @@ import { dayKey } from "./time.ts";
 const config = readConfig();
 const store = new Store(config.dbPath);
 const poller = new Poller(config, store);
-const cloudReading = startCloud(store.db);
+const cloud = startCloud(store.db);
 const PUBLIC = resolve("public");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -37,7 +37,7 @@ function live() {
     alertMinutes: config.alertMinutes,
     now,
     link: poller.state,
-    hoymiles: cloudReading(),
+    hoymiles: cloud?.reading(),
     reading,
     todayKwh: fresh ? reading.todayKwh : 0,
   };
@@ -51,7 +51,7 @@ const server = createServer((req, res) => {
   if (url.pathname === "/api/day" || url.pathname === "/api/strings/day") {
     const day = url.searchParams.get("date") ?? dayKey(Date.now());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(res, 400, { error: "date must be YYYY-MM-DD" });
-    if (url.pathname === "/api/strings/day") return json(res, 200, { date: day, points: store.stringCurve(day) });
+    if (url.pathname === "/api/strings/day") return json(res, 200, { date: day, points: store.stringCurve(day), hoymiles: cloud?.curve(day) });
     const kwh = store.totals("days", day).find((t) => t.key === day)?.kwh ?? null;
     return json(res, 200, { date: day, kwh, points: store.dayCurve(day) });
   }

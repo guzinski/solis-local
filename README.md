@@ -86,7 +86,7 @@ The client uses the unofficial [S-Miles web protocol](https://github.com/Philra9
 Compatibility depends on the account and regional API. The dashboard adds the
 **whole selected station** to Solis. Select only a station with no overlapping
 generation. Query time is local and readings may lag. A missing measurement
-leaves the sum blank. Existing charts and capacity calculations remain Solis-only.
+leaves the sum blank. The main history charts and capacity calculations remain Solis-only.
 Cloud samples are stored separately in SQLite in `hoymiles_readings` every five
 minutes, with increasing delays on failure. No historical backfill is performed.
 
@@ -250,6 +250,8 @@ gitignored. Keep it that way in code, docs and commit messages.
 ### Input history and daily backup
 
 Tap a solar string to view its recorded DC power curve and browse previous days.
+With S-Miles configured, tap **Hoymiles** in the same table for the whole station’s
+AC output history. Samples use the local query time and can lag production.
 Power is calculated from the stored voltage × current; old inverter energy
 totals cannot reconstruct missing per-string readings. Opening a graph only
 queries the local database.

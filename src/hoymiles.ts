@@ -107,22 +107,30 @@ export function cloudClient(account: Account, request = fetch) {
   return {stations, read};
 }
 
+export function cloudCurve(db: DatabaseSync, sid: number, day: string): [number, number][] {
+  const rows = db.prepare(`SELECT ts, ac_w FROM hoymiles_readings
+    WHERE sid = ? AND day = ? AND ac_w IS NOT NULL ORDER BY ts`).all(sid, day);
+  return rows.map(row => [Number(row.ts), Number(row.ac_w)]);
+}
+
 export function startCloud(db: DatabaseSync) {
-  if (!existsSync(accountFile)) return () => undefined;
+  if (!existsSync(accountFile)) return undefined;
   let latest: CloudReading | null = null;
   try {
     const account: Account = JSON.parse(readFileSync(accountFile, "utf8"));
     if (!account.user || !account.password || !Number.isSafeInteger(account.sid)) throw new Error();
+    const sid = account.sid!;
     const client = cloudClient(account);
     db.exec(`CREATE TABLE IF NOT EXISTS hoymiles_readings (
       sid INTEGER NOT NULL, ts INTEGER NOT NULL, day TEXT NOT NULL, ac_w REAL,
       today_kwh REAL, month_kwh REAL, year_kwh REAL, total_kwh REAL, PRIMARY KEY(sid, ts))`);
+    db.exec("CREATE INDEX IF NOT EXISTS hoymiles_day ON hoymiles_readings(sid, day, ts)");
     const save = db.prepare("INSERT INTO hoymiles_readings VALUES(?,?,?,?,?,?,?,?)");
     let failures = 0;
     async function poll() {
       try {
         const r = await client.read();
-        save.run(account.sid!, r.ts, dayKey(r.ts), r.acW, r.todayKwh, r.monthKwh, r.yearKwh, r.totalKwh);
+        save.run(sid, r.ts, dayKey(r.ts), r.acW, r.todayKwh, r.monthKwh, r.yearKwh, r.totalKwh);
         latest = r;
         failures = 0;
       } catch {
@@ -133,6 +141,10 @@ export function startCloud(db: DatabaseSync) {
       setTimeout(poll, 300_000 * 2 ** failures).unref();
     }
     void poll();
+    return {
+      reading: () => latest && dayKey(latest.ts) === dayKey(Date.now()) ? latest : null,
+      curve: (day: string) => cloudCurve(db, sid, day),
+    };
   } catch { console.warn("Cannot start S-Miles Cloud. Run npm run hoymiles."); }
-  return () => latest && dayKey(latest.ts) === dayKey(Date.now()) ? latest : null;
+  return {reading: () => null, curve: () => []};
 }

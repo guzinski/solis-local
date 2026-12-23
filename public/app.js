@@ -79,10 +79,10 @@ const stringHistory = { index: null, day: dayKey(new Date()), request: 0, points
 function drawStringHistory() {
   if (stringHistory.index === null) return;
   const start = parseDay(stringHistory.day).getTime();
-  const points = stringHistory.points.map(row => [row[0], row[stringHistory.index + 1]]).filter(([,w]) => Number.isFinite(w));
+  const points = stringHistory.points;
   lineChart($("string-chart"), {
     points, xMin: start + 5 * 3_600_000, xMax: start + 20 * 3_600_000,
-    gapMs: Math.max(5 * 60_000, 3 * (state.live?.pollSeconds ?? 60) * 1000),
+    gapMs: stringHistory.index === "hoymiles" ? 15 * 60_000 : Math.max(5 * 60_000, 3 * (state.live?.pollSeconds ?? 60) * 1000),
     yFormat: w => w >= 1000 ? `${number.format(w / 1000)}k` : String(w),
     tip: ([ts,w]) => `<strong>${text(power(w))}</strong>${time(ts)}`,
     empty: t("stringHistoryEmpty"),
@@ -92,7 +92,11 @@ async function renderStringHistory() {
   if (stringHistory.index === null) return;
   const request = ++stringHistory.request;
   $("string-history").hidden = false;
-  $("string-history-title").textContent = t("string", {number:stringHistory.index + 1});
+  const index = stringHistory.index;
+  const micro = index === "hoymiles";
+  $("string-history-title").textContent = micro ? "Hoymiles" : t("string", {number:index + 1});
+  $("string-description").textContent = micro ? t("cloudPowerDay") : t("stringPowerDay");
+  $("string-note").textContent = micro ? t("cloudHistoryNote") : t("stringHistoryNote");
   $("string-day").textContent = dayLabel(stringHistory.day);
   $("string-next").disabled = stringHistory.day >= dayKey(new Date());
   $("string-chart").hidden = true;
@@ -102,7 +106,8 @@ async function renderStringHistory() {
   try {
     const data = await get(`/api/strings/day?date=${stringHistory.day}`);
     if (request !== stringHistory.request) return;
-    stringHistory.points = data.points;
+    stringHistory.points = micro ? (data.hoymiles ?? []) :
+      data.points.map(row => [row[0], row[index + 1]]).filter(([,w]) => Number.isFinite(w));
     $("string-message").hidden = true;
     $("string-chart").hidden = false;
     drawStringHistory();
@@ -120,7 +125,7 @@ function closeStringHistory() {
 $("strings").addEventListener("click", event => {
   const button = event.target.closest("[data-string]");
   if (!button) return;
-  const index = Number(button.dataset.string);
+  const index = button.dataset.string === "hoymiles" ? "hoymiles" : Number(button.dataset.string);
   if (stringHistory.index === index) { closeStringHistory(); return; }
   if (stringHistory.index === null) stringHistory.day = dayKey(new Date());
   stringHistory.index = index;
@@ -237,8 +242,18 @@ function renderLive(live) {
 
   const rows = (pairs) => pairs.map(([k, v, note]) =>
     `<tr><th>${k}</th><td>${v}${note ? ` <span class="note">${note}</span>` : ""}</td></tr>`).join("");
-  $("strings").tBodies[0].innerHTML = r
-    ? rows(r.strings.map((s, i) => [`<button type="button" class="string-action" data-string="${i}" aria-label="${t("stringHistoryOpen", {number:i+1})}" aria-expanded="${stringHistory.index === i}" aria-controls="string-history">${t("string", {number:i+1})} <span aria-hidden="true">↗</span></button>`, `${text(power(s.v * s.a))}`, `${decimal(s.v,1)} V · ${decimal(s.a,1)} A`]))
+  const inputs = (r?.strings ?? []).map((s, i) => [
+    i, t("string", {number:i+1}), t("stringHistoryOpen", {number:i+1}),
+    s.v * s.a, `${decimal(s.v,1)} V · ${decimal(s.a,1)} A`,
+  ]);
+  if (live.hoymiles !== undefined) {
+    inputs.push(["hoymiles", "Hoymiles", t("cloudHistoryOpen"), live.hoymiles?.acW, t("acOutput")]);
+  }
+  $("strings").tBodies[0].innerHTML = inputs.length
+    ? rows(inputs.map(([id, label, action, watts, note]) => [
+        `<button type="button" class="string-action" data-string="${id}" aria-label="${action}" aria-expanded="${stringHistory.index === id}" aria-controls="string-history">${label} <span aria-hidden="true">↗</span></button>`,
+        text(power(watts)), note,
+      ]))
     : rows([[t("noDataYet"), "—"]]);
   $("inverter").tBodies[0].innerHTML = r
     ? rows([
