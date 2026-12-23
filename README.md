@@ -2,14 +2,34 @@
 
 A local-first monitor for a Solis grid-tied string inverter. It reads the
 inverter through its Wi-Fi datalogger stick over **Modbus TCP on your LAN**,
-keeps its own history, and serves a phone-friendly dashboard. No vendor cloud
-is in the path.
+keeps its own history, and serves a phone-friendly dashboard. The Solis reader works without a vendor cloud. An optional second source
+reads a Hoymiles station via S-Miles Cloud.
 
 **Read-only.** The Modbus client (`src/modbus.ts`) implements only function
 code 04 (Read Input Registers). Nothing in this app can change an inverter
 setting, and the HTTP API refuses anything but GET.
 
-## Setup
+## Production on the mini PC
+
+Since 2026-11-27 the **mini PC** runs the live Solar Monitor. Its Linux VM
+hosts the dashboard, SQLite history and Android gateway. This WSL checkout
+is for development. Its database can be months behind production.
+**Do not run `npm start`, `npm run dev` or `npm run diagnose` here while
+the production reader is active.** The Solis stick only handles one reader
+reliably.
+
+The private homelab README lists the SSH destination and deployment procedure.
+Keep LAN addresses and credentials out of this public repository. On the VM,
+check `systemctl is-active solar-monitor solar-mobile` and
+`curl -fsS http://127.0.0.1:3100/api/live`. The mobile app loads the dashboard
+from this server. Deploying the web UI needs no APK rebuild.
+
+The homelab deploy script ships committed HEAD and preserves `data/` and
+`.env*.local`. Configure Hoymiles as the service user in the production
+working directory. A successful setup on a development machine alone does
+not activate the source in production.
+
+## Setup for a new installation
 
 Requires Node.js 22.16 or newer (it runs TypeScript directly and uses the
 built-in `node:sqlite`).
@@ -44,6 +64,31 @@ copy on another machine must not poll the same stick while production does.
 | `DB_PATH` | `data/solar.db` | History database |
 
 `npm run check` type-checks the project.
+
+## Optional Hoymiles station (experimental)
+
+On the machine running the monitor, use Node.js 24.7+ and run
+`npm run hoymiles` from the project directory. Enter the S-Miles Enduser
+login and password in the terminal. The command authenticates against
+`https://neapi.hoymiles.com` and checks station telemetry. If several stations
+are available, select one with `npm run hoymiles -- ID`. The command lists
+up to 100 station IDs. Check the reported W and kWh against S-Miles.
+
+After a successful read, the command stores the login, **plaintext password**
+and station ID in `.env.hoymiles.local` (owner-only permissions, ignored by Git).
+Keep this file private and out of shared backups. On the mini PC, run
+`sudo systemctl restart solar-monitor`. Verify that `/api/live` contains a
+non-null `hoymiles` reading after the first cloud query. To disable polling, move the file out of the
+project to a private location and restart. The web and Android dashboards
+both use the same server. No phone update is required.
+
+The client uses the unofficial [S-Miles web protocol](https://github.com/Philra94/homeassistant-hoymiles-cloud).
+Compatibility depends on the account and regional API. The dashboard adds the
+**whole selected station** to Solis. Select only a station with no overlapping
+generation. Query time is local and readings may lag. A missing measurement
+leaves the sum blank. Existing charts and capacity calculations remain Solis-only.
+Cloud samples are stored separately in SQLite in `hoymiles_readings` every five
+minutes, with increasing delays on failure. No historical backfill is performed.
 
 ## Capture the next Modbus failure
 

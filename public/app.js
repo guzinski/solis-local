@@ -162,6 +162,30 @@ function linkStatus(live) {
   return { icon: SVG.alert, text: t("noAnswer", {time: since}) };
 }
 
+function renderSources(live, solisPower) {
+  const cloud = live.hoymiles;
+  $("sources").hidden = $("solis-title").hidden = cloud === undefined;
+  if (cloud === undefined) return;
+  $("cloud-status").textContent = cloud ? t("cloudTime", {time:time(cloud.ts)}) : t("cloudDown");
+  const r = live.reading;
+  const sameDay = r && dayKey(new Date(r.ts)) === dayKey(new Date(live.now));
+  const rows = [
+    [t("power"), solisPower, cloud?.acW, power],
+    [t("today"), sameDay ? live.todayKwh : null, cloud?.todayKwh, energy],
+    [t("month"), sameDay ? r.monthKwh : null, cloud?.monthKwh, energy],
+    [t("year"), sameDay ? r.yearKwh : null, cloud?.yearKwh, energy],
+    [t("lifetime"), r?.totalKwh, cloud?.totalKwh, energy],
+  ];
+  $("source-values").replaceChildren(...rows.map(([label, a, b, format]) => {
+    const row = document.createElement("tr");
+    row.insertCell().textContent = label;
+    for (const value of [a, b, a == null || b == null ? null : a + b]) {
+      row.insertCell().textContent = text(format(value));
+    }
+    return row;
+  }));
+}
+
 function renderLive(live) {
   state.live = live;
   $("plant-name").textContent = live.plantName;
@@ -176,7 +200,9 @@ function renderLive(live) {
   document.querySelector(".hero").classList.toggle("stale", !online);
   // Offline at night really is 0 W; offline in daylight means we don't know.
   const asleep = Boolean(status.asleep);
-  $("now-power").innerHTML = withUnit(power(r && live.link.checked ? (online ? r.acW : asleep ? 0 : null) : null));
+  const solisPower = r && live.link.checked ? (online ? r.acW : asleep ? 0 : null) : null;
+  renderSources(live, solisPower);
+  $("now-power").innerHTML = withUnit(power(solisPower));
   $("now-sub").textContent = r
     ? online
       ? t("solarInput", {power: text(power(r.pvW)), time: time(r.ts)})

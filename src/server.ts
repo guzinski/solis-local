@@ -5,11 +5,13 @@ import { extname, join, normalize, resolve } from "node:path";
 import { readConfig } from "./env.ts";
 import { Poller } from "./poller.ts";
 import { Store } from "./store.ts";
+import { startCloud } from "./hoymiles.ts";
 import { dayKey } from "./time.ts";
 
 const config = readConfig();
 const store = new Store(config.dbPath);
 const poller = new Poller(config, store);
+const cloudReading = startCloud(store.db);
 const PUBLIC = resolve("public");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -35,6 +37,7 @@ function live() {
     alertMinutes: config.alertMinutes,
     now,
     link: poller.state,
+    hoymiles: cloudReading(),
     reading,
     todayKwh: fresh ? reading.todayKwh : 0,
   };

@@ -1,5 +1,8 @@
 export const messages = {
   "en-US": {
+    "combined": "Combined",
+    "cloudTime": "S-Miles station queried at {time} · readings may be delayed",
+    "cloudDown": "Waiting for S-Miles Cloud data",
     "plant": "Solar plant",
     "loading": "Loading…",
     "outputNow": "Output now",
@@ -98,6 +101,9 @@ export const messages = {
     "setupError": "Unable to complete the request. Try again."
   },
   "pt-BR": {
+    "combined": "Soma",
+    "cloudTime": "Usina S-Miles consultada às {time} · pode haver atraso nas medições",
+    "cloudDown": "Aguardando dados da S-Miles Cloud",
     "plant": "Usina solar",
     "loading": "Carregando…",
     "outputNow": "Potência agora",
