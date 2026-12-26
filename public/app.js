@@ -307,7 +307,12 @@ async function renderDay() {
 // ---------- energy bars ----------
 function periodItems(totals, period) {
   const now = new Date();
-  const lookup = new Map(totals[period].map((t) => [t.key, t.kwh]));
+  const solis = new Map(totals[period].map((t) => [t.key, t.kwh]));
+  const cloud = new Map((totals.hoymiles?.[period] ?? []).map((t) => [t.key, t.kwh]));
+  const values = (key) => {
+    const a = solis.get(key) ?? null, b = cloud.get(key) ?? null;
+    return { value: a == null && b == null ? null : (a ?? 0) + (b ?? 0), solis: a, hoymiles: b };
+  };
   const items = [];
   if (period === "days") {
     const [y, m] = state.month.split("-").map(Number);
@@ -316,7 +321,7 @@ function periodItems(totals, period) {
       const d = new Date(y, m - 1, day);
       const key = dayKey(d);
       items.push({
-        key, value: lookup.get(key) ?? null,
+        key, ...values(key),
         label: String(day),
         title: d.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
       });
@@ -326,15 +331,15 @@ function periodItems(totals, period) {
       const d = new Date(Number(state.year), month, 1);
       const key = dayKey(d).slice(0, 7);
       items.push({
-        key, value: lookup.get(key) ?? null,
+        key, ...values(key),
         label: d.toLocaleDateString(locale, { month: "short" }),
         title: d.toLocaleDateString(locale, { month: "long", year: "numeric" }),
       });
     }
   } else {
-    const first = Math.min(now.getFullYear(), ...totals.years.map((t) => Number(t.key)));
+    const first = Math.min(now.getFullYear(), ...[...totals.years, ...(totals.hoymiles?.years ?? [])].map((t) => Number(t.key)));
     for (let y = Math.max(first, now.getFullYear() - 9); y <= now.getFullYear(); y++) {
-      items.push({ key: String(y), value: lookup.get(String(y)) ?? null, label: String(y), title: String(y) });
+      items.push({ key: String(y), ...values(String(y)), label: String(y), title: String(y) });
     }
   }
   return items;
@@ -365,10 +370,15 @@ function renderPeriodNav() {
   }
 }
 
+// The configured kWp covers the Solis panels only, so a combined total has no specific yield.
+const itemYield = (item) => item.hoymiles == null ? perKwp(item.value) : null;
+const itemSplit = (item) => item.hoymiles == null ? "" :
+  `Solis ${text(energy(item.solis))} · Hoymiles ${text(energy(item.hoymiles))}<br>`;
+
 function renderEnergy() {
   if (!state.totals) return;
   const items = periodItems(state.totals, state.period);
-  $("energy-sub").textContent = PERIOD_SUB[state.period];
+  $("energy-sub").textContent = PERIOD_SUB[state.period] + (state.totals.hoymiles ? " · Solis + Hoymiles" : "");
   renderPeriodNav();
   $("energy-note").hidden = true;
   const r = state.live?.reading;
@@ -395,12 +405,12 @@ function renderEnergy() {
     valueFormat: (v) => text(energy(v)),
     tip: (item) => item.value == null
       ? `<strong>${t("noData")}</strong>${item.title}`
-      : `<strong>${text(energy(item.value))}</strong>${perKwp(item.value) ? `${perKwp(item.value)}<br>` : ""}${item.title}`,
+      : `<strong>${text(energy(item.value))}</strong>${itemSplit(item)}${itemYield(item) ? `${itemYield(item)}<br>` : ""}${item.title}`,
     empty: t("historyEmpty"),
     onSelect: state.period === "days" ? (item) => { state.day = item.key; renderDay(); $("power-title").scrollIntoView({ behavior: "smooth", block: "start" }); } : null,
   });
   const rows = items.filter((i) => i.value != null).reverse()
-    .map((i) => `<tr><td>${i.title}</td>${state.live?.plantKwp ? `<td>${perKwp(i.value)}</td>` : ""}<td>${text(energy(i.value))}</td></tr>`).join("");
+    .map((i) => `<tr><td>${i.title}</td>${state.live?.plantKwp ? `<td>${itemYield(i) ?? "—"}</td>` : ""}<td>${text(energy(i.value))}</td></tr>`).join("");
   $("energy-table").innerHTML = rows
     ? `<div class="scroll"><table><thead><tr><th>${t("period")}</th>${state.live?.plantKwp ? `<th>${t("yield")}</th>` : ""}<th>${t("energy")}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<p>${t("noDataYet")}</p>`;

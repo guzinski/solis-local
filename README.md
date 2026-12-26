@@ -86,7 +86,8 @@ The client uses the unofficial [S-Miles web protocol](https://github.com/Philra9
 Compatibility depends on the account and regional API. The dashboard adds the
 **whole selected station** to Solis. Select only a station with no overlapping
 generation. Query time is local and readings may lag. A missing measurement
-leaves the sum blank. The main history charts and capacity calculations remain Solis-only.
+leaves the sum blank. The Energy chart (days, months,
+years) adds both inverters; the Power chart and capacity calculations remain Solis-only.
 Cloud samples are stored separately in SQLite in `hoymiles_readings` every five
 minutes, with increasing delays on failure. No historical backfill is performed.
 

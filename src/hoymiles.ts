@@ -113,6 +113,26 @@ export function cloudCurve(db: DatabaseSync, sid: number, day: string): [number,
   return rows.map(row => [Number(row.ts), Number(row.ac_w)]);
 }
 
+// The cloud's month/year counters only include days up to yesterday, so add up
+// each day's highest reading. A larger counter covers days this app missed.
+export function cloudTotals(db: DatabaseSync, sid: number) {
+  const rows = db.prepare(`SELECT day, MAX(today_kwh) AS today, MAX(month_kwh) AS month, MAX(year_kwh) AS year
+    FROM hoymiles_readings WHERE sid = ? GROUP BY day ORDER BY day`).all(sid) as
+    Array<{ day: string; today: number | null; month: number | null; year: number | null }>;
+  const days = rows.flatMap(r => r.today === null ? [] : [{ key: r.day, kwh: r.today }]);
+  function rollup(length: number, counter: "month" | "year") {
+    const sums = new Map<string, number>(), counters = new Map<string, number>();
+    for (const r of rows) {
+      const key = r.day.slice(0, length);
+      if (r.today !== null) sums.set(key, (sums.get(key) ?? 0) + r.today);
+      if (r[counter] !== null) counters.set(key, Math.max(counters.get(key) ?? 0, r[counter]));
+    }
+    return [...new Set([...sums.keys(), ...counters.keys()])].sort()
+      .map(key => ({ key, kwh: Math.round(Math.max(sums.get(key) ?? 0, counters.get(key) ?? 0) * 1000) / 1000 }));
+  }
+  return { days, months: rollup(7, "month"), years: rollup(4, "year") };
+}
+
 export function startCloud(db: DatabaseSync) {
   if (!existsSync(accountFile)) return undefined;
   let latest: CloudReading | null = null;
@@ -144,7 +164,8 @@ export function startCloud(db: DatabaseSync) {
     return {
       reading: () => latest && dayKey(latest.ts) === dayKey(Date.now()) ? latest : null,
       curve: (day: string) => cloudCurve(db, sid, day),
+      totals: () => cloudTotals(db, sid),
     };
   } catch { console.warn("Cannot start S-Miles Cloud. Run npm run hoymiles."); }
-  return {reading: () => null, curve: () => []};
+  return {reading: () => null, curve: () => [], totals: () => ({days: [], months: [], years: []})};
 }

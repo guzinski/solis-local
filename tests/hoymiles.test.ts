@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as crypto from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudClient, cloudCurve, parseCloud } from "../src/hoymiles.ts";
+import { cloudClient, cloudCurve, cloudTotals, parseCloud } from "../src/hoymiles.ts";
 
 test("cloud station counters are Wh, preserve zero and reject missing telemetry", () => {
   const {ts, ...data} = parseCloud({real_power: "0", today_eq: "1250", month_eq: null, year_eq: "", total_eq: 50000});
@@ -73,5 +73,22 @@ test("Hoymiles AC history isolates stations and dates, keeps zero and skips miss
         (2, 10, '2026-12-23', 500), (1, 40, '2026-12-24', 600);`);
     assert.deepEqual(cloudCurve(db, 1, "2026-12-23"), [[10, 167.1], [30, 0]]);
     assert.deepEqual(cloudCurve(db, 1, "2026-12-22"), []);
+  } finally { db.close(); }
+});
+
+test("Hoymiles totals add today to lagging month and year counters and cover missed days", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE hoymiles_readings(sid INTEGER, ts INTEGER, day TEXT, today_kwh REAL, month_kwh REAL, year_kwh REAL);
+      INSERT INTO hoymiles_readings VALUES
+        (1, 1, '2026-11-30', 2, 50, 50),
+        (1, 2, '2026-12-24', 0, 3.717, 53.717), (1, 3, '2026-12-24', 8.363, NULL, NULL),
+        (1, 4, '2026-12-23', 3.717, NULL, NULL), (1, 5, '2026-12-25', NULL, NULL, NULL),
+        (2, 6, '2026-12-24', 99, 99, 99);`);
+    assert.deepEqual(cloudTotals(db, 1), {
+      days: [{key: "2026-11-30", kwh: 2}, {key: "2026-12-23", kwh: 3.717}, {key: "2026-12-24", kwh: 8.363}],
+      months: [{key: "2026-11", kwh: 50}, {key: "2026-12", kwh: 12.08}],
+      years: [{key: "2026", kwh: 53.717}],
+    });
   } finally { db.close(); }
 });

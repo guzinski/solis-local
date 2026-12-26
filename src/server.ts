@@ -56,7 +56,7 @@ const server = createServer((req, res) => {
     return json(res, 200, { date: day, kwh, points: store.dayCurve(day) });
   }
   if (url.pathname === "/api/totals") {
-    return json(res, 200, { days: store.totals("days"), months: store.totals("months"), years: store.totals("years") });
+    return json(res, 200, { days: store.totals("days"), months: store.totals("months"), years: store.totals("years"), hoymiles: cloud?.totals() });
   }
   if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "not found" });
 
