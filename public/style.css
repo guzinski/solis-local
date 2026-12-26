@@ -9,6 +9,7 @@
   --axis: #c3c2b7;
   --ring: rgba(11, 11, 11, 0.10);
   --series: #2a78d6;
+  --series-2: #eb6834;
   --series-wash: rgba(42, 120, 214, 0.10);
   --sun: #d38a00;
   --good: #0ca30c;
@@ -26,7 +27,7 @@
     --grid: #2c2c2a;
     --axis: #383835;
     --ring: rgba(255, 255, 255, 0.10);
-    --series: #3987e5;
+    --series: #3987e5; --series-2: #d95926;
     --series-wash: rgba(57, 135, 229, 0.14);
     --sun: #f5b324;
   }
@@ -40,7 +41,7 @@
   --grid: #2c2c2a;
   --axis: #383835;
   --ring: rgba(255, 255, 255, 0.10);
-  --series: #3987e5;
+  --series: #3987e5; --series-2: #d95926;
   --series-wash: rgba(57, 135, 229, 0.14);
   --sun: #f5b324;
 }
@@ -101,6 +102,11 @@ main { display: grid; gap: 12px; }
 .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .area { fill: var(--series-wash); }
 .bar { fill: var(--series); }
+.bar.second { fill: var(--series-2); }
+.legend { display: flex; gap: 16px; margin: 0 0 6px; color: var(--ink-2); font-size: 13px; }
+.legend[hidden] { display: none; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--series); }
+.legend span.second::before { background: var(--series-2); }
 .bar.dim { opacity: 0.35; }
 .crosshair { stroke: var(--axis); stroke-width: 1; }
 .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }

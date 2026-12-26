@@ -399,8 +399,10 @@ function renderEnergy() {
     }
   }
   document.querySelectorAll(".segmented button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.period === state.period)));
+  const split = items.some((i) => i.hoymiles != null);
+  $("energy-legend").hidden = !split;
   barChart($("energy-chart"), {
-    items,
+    items: items.map((i) => ({ ...i, second: i.hoymiles })),
     yFormat: (v) => number.format(v),
     valueFormat: (v) => text(energy(v)),
     tip: (item) => item.value == null
@@ -410,9 +412,9 @@ function renderEnergy() {
     onSelect: state.period === "days" ? (item) => { state.day = item.key; renderDay(); $("power-title").scrollIntoView({ behavior: "smooth", block: "start" }); } : null,
   });
   const rows = items.filter((i) => i.value != null).reverse()
-    .map((i) => `<tr><td>${i.title}</td>${state.live?.plantKwp ? `<td>${itemYield(i) ?? "—"}</td>` : ""}<td>${text(energy(i.value))}</td></tr>`).join("");
+    .map((i) => `<tr><td>${i.title}</td>${state.live?.plantKwp ? `<td>${itemYield(i) ?? "—"}</td>` : ""}${split ? `<td>${text(energy(i.solis))}</td><td>${text(energy(i.hoymiles))}</td>` : ""}<td>${text(energy(i.value))}</td></tr>`).join("");
   $("energy-table").innerHTML = rows
-    ? `<div class="scroll"><table><thead><tr><th>${t("period")}</th>${state.live?.plantKwp ? `<th>${t("yield")}</th>` : ""}<th>${t("energy")}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ? `<div class="scroll"><table><thead><tr><th>${t("period")}</th>${state.live?.plantKwp ? `<th>${t("yield")}</th>` : ""}${split ? "<th>Solis</th><th>Hoymiles</th>" : ""}<th>${t(split ? "combined" : "energy")}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<p>${t("noDataYet")}</p>`;
 }
 

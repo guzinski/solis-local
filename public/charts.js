@@ -153,12 +153,21 @@ export function barChart(container, { items, yFormat, valueFormat, tip, empty, o
     }
     if (item.value != null && item.value > 0) {
       const h = Math.max(1, inner.y1 - y(item.value));
-      const r = Math.min(4, h, barWidth / 2);
       const x0 = cx - barWidth / 2, x1 = cx + barWidth / 2, yt = inner.y1 - h;
-      el("path", {
-        class: "bar",
-        d: `M${x0},${inner.y1}V${yt + r}Q${x0},${yt} ${x0 + r},${yt}H${x1 - r}Q${x1},${yt} ${x1},${yt + r}V${inner.y1}Z`,
-      }, svg);
+      const segment = (name, from, to, rounded) => {
+        const r = rounded ? Math.min(4, from - to, barWidth / 2) : 0;
+        el("path", {
+          class: name,
+          d: `M${x0},${from}V${to + r}Q${x0},${to} ${x0 + r},${to}H${x1 - r}Q${x1},${to} ${x1},${to + r}V${from}Z`,
+        }, svg);
+      };
+      // `second` is the part of the value stacked on top, in its own color.
+      const second = item.second > 0 ? Math.min(h, Math.max(1, h * item.second / item.value)) : 0;
+      const first = h - second;
+      if (second) segment("bar second", yt + second, yt, true);
+      // A 2px gap separates the parts, taken from the lower one.
+      const gap = second ? Math.min(2, first) : 0;
+      if (first > gap) segment("bar", inner.y1, inner.y1 - first + gap, !second);
       if (i === peakIndex) {
         const label = el("text", { class: "label", x: cx, y: yt - 6, "text-anchor": i < 2 ? "start" : i > items.length - 3 ? "end" : "middle" }, svg);
         label.textContent = valueFormat(item.value);
