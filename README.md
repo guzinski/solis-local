@@ -91,6 +91,24 @@ years) adds both inverters; the Power chart and capacity calculations remain Sol
 Cloud samples are stored separately in SQLite in `hoymiles_readings` every five
 minutes, with increasing delays on failure. No historical backfill is performed.
 
+### Checking Bluetooth range from Windows
+
+Run this in WSL on a PC with a Bluetooth adapter while the inverter is powered.
+The test requests BLE scan responses for two minutes, without connecting or
+changing any pairing. It prints counts and signal strength only.
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '& ([scriptblock]::Create([Console]::In.ReadToEnd())) -Seconds 120' < scripts/check-hoymiles-ble.ps1
+```
+
+From Windows PowerShell 5.1 you can also run
+`./scripts/check-hoymiles-ble.ps1 -Seconds 120`. Optionally pass `-Serial`
+with the device serial to check for a matching name suffix. The counts refer
+to advertisements, including repeats. Name prefixes are heuristics. A match
+alone cannot confirm support for local telemetry. A zero count can also mean
+the device is out of range or uses a different name. This diagnostic is
+independent of S-Miles Cloud polling.
+
 ## Capture the next Modbus failure
 
 Install `tcpdump` once, then run this from the project directory in a terminal
