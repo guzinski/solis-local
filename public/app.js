@@ -1,6 +1,7 @@
 // Solar dashboard: live values, a day power curve and energy totals.
 // No dependencies and no third-party requests; everything comes from /api/*.
 import { barChart, lineChart } from "./charts.js";
+import { combineCurves } from "./series.js";
 import { locale, t, decimal, intervalLabel } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -268,39 +269,51 @@ function renderLive(live) {
 }
 
 // ---------- power curve ----------
+let dayRequest = 0;
 async function renderDay() {
+  const request = ++dayRequest;
   const today = dayKey(new Date());
   $("day-label").textContent = dayLabel(state.day);
   $("day-next").disabled = state.day >= today;
-  const data = await get(`/api/day?date=${state.day}`);
+  const day = state.day;
+  const [data, inputs] = await Promise.all([
+    get(`/api/day?date=${day}`),
+    state.live?.hoymiles === undefined ? null : get(`/api/strings/day?date=${day}`),
+  ]);
+  if (request !== dayRequest) return;
+  const points = combineCurves(data.points, inputs?.hoymiles ?? [], 15 * 60_000);
+  const split = points.some((p) => p[3] != null);
+  $("power-legend").hidden = !split;
+  const cloudKwh = state.totals?.hoymiles?.days.find((d) => d.key === day)?.kwh;
+  const kwh = data.kwh == null && cloudKwh == null ? null : (data.kwh ?? 0) + (cloudKwh ?? 0);
   const start = parseDay(state.day).getTime();
   const gapMs = Math.max(5 * 60_000, 3 * (state.live?.pollSeconds ?? 60) * 1000);
-  $("power-sub").textContent = data.kwh != null
-    ? t("produced", {value:text(energy(data.kwh))})
-    : t("powerDay");
+  $("power-sub").textContent = (kwh != null
+    ? t("produced", {value:text(energy(kwh))})
+    : t("powerDay")) + (cloudKwh != null ? " · Solis + Hoymiles" : "");
   lineChart($("power-chart"), {
-    points: data.points.map(([ts, ac]) => [ts, ac]),
+    points,
     // Daylight window by default; widened if the data reaches further.
     xMin: start + 5 * 3_600_000,
     xMax: start + 20 * 3_600_000,
     gapMs,
     yFormat: (w) => (w >= 1000 ? `${number.format(w / 1000)}k` : String(w)),
-    tip: ([ts, w]) => `<strong>${text(power(w))}</strong>${time(ts)}`,
-    empty: state.day === today
+    tip: ([ts, w, solis, micro]) => `<strong>${text(power(w))}</strong>${split ? `Solis ${text(power(solis))} · Hoymiles ${text(power(micro))}<br>` : ""}${time(ts)}`,
+    empty: day === today
       ? t("emptyToday")
-      : data.kwh != null
-        ? t("noCurve", {value:text(energy(data.kwh))})
+      : kwh != null
+        ? t("noCurve", {value:text(energy(kwh))})
         : t("emptyDay"),
   });
   // Table: one row per 15 minutes keeps it readable.
   const rows = [];
   let lastSlot = -1;
-  for (const [ts, ac] of data.points) {
+  for (const [ts, total, solis, micro] of points) {
     const slot = Math.floor(ts / 900_000);
-    if (slot !== lastSlot) { rows.push(`<tr><td>${time(ts)}</td><td>${text(power(ac))}</td></tr>`); lastSlot = slot; }
+    if (slot !== lastSlot) { rows.push(`<tr><td>${time(ts)}</td>${split ? `<td>${text(power(solis))}</td><td>${text(power(micro))}</td>` : ""}<td>${text(power(total))}</td></tr>`); lastSlot = slot; }
   }
   $("power-table").innerHTML = rows.length
-    ? `<div class="scroll"><table><thead><tr><th>${t("time")}</th><th>${t("output")}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+    ? `<div class="scroll"><table><thead><tr><th>${t("time")}</th>${split ? "<th>Solis</th><th>Hoymiles</th>" : ""}<th>${t(split ? "combined" : "output")}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
     : `<p>${t("noReadings")}</p>`;
 }
 

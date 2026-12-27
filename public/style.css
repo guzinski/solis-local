@@ -101,6 +101,9 @@ main { display: grid; gap: 12px; }
 .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .area { fill: var(--series-wash); }
+.line.second { stroke: var(--series-2); }
+.area.second { fill: var(--series-2); fill-opacity: 0.18; }
+.dot.second { fill: var(--series-2); }
 .bar { fill: var(--series); }
 .bar.second { fill: var(--series-2); }
 .legend { display: flex; gap: 16px; margin: 0 0 6px; color: var(--ink-2); font-size: 13px; }
