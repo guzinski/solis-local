@@ -269,40 +269,51 @@ function renderLive(live) {
 }
 
 // ---------- power curve ----------
-let dayRequest = 0;
+let dayRequest = 0, dayData = null, powerSource = "total";
 async function renderDay() {
   const request = ++dayRequest;
-  const today = dayKey(new Date());
-  $("day-label").textContent = dayLabel(state.day);
-  $("day-next").disabled = state.day >= today;
   const day = state.day;
+  $("day-label").textContent = dayLabel(day);
+  $("day-next").disabled = day >= dayKey(new Date());
   const [data, inputs] = await Promise.all([
     get(`/api/day?date=${day}`),
     state.live?.hoymiles === undefined ? null : get(`/api/strings/day?date=${day}`),
   ]);
   if (request !== dayRequest) return;
-  const points = combineCurves(data.points, inputs?.hoymiles ?? [], 15 * 60_000);
-  const split = points.some((p) => p[3] != null);
+  dayData = { day, kwh: data.kwh, solis: data.points, cloud: inputs?.hoymiles ?? [] };
+  drawDay();
+}
+function drawDay() {
+  if (!dayData) return;
+  const { day, solis, cloud } = dayData;
+  const start = parseDay(day).getTime();
+  // Daylight window by default; widened if the data reaches further.
+  const xMin = start + 5 * 3_600_000, xMax = start + 20 * 3_600_000;
+  const cloudGapMs = 15 * 60_000;
+  const points = combineCurves(solis, cloud, cloudGapMs);
+  const split = cloud.length > 0;
+  // A day without Hoymiles samples has only one curve to show.
+  const source = split ? powerSource : "solis";
   $("power-legend").hidden = !split;
-  const cloudKwh = state.totals?.hoymiles?.days.find((d) => d.key === day)?.kwh;
-  const kwh = data.kwh == null && cloudKwh == null ? null : (data.kwh ?? 0) + (cloudKwh ?? 0);
-  const start = parseDay(state.day).getTime();
-  const gapMs = Math.max(5 * 60_000, 3 * (state.live?.pollSeconds ?? 60) * 1000);
-  $("power-sub").textContent = (kwh != null
-    ? t("produced", {value:text(energy(kwh))})
-    : t("powerDay")) + (cloudKwh != null ? " · Solis + Hoymiles" : "");
+  document.querySelectorAll("[data-source]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.source === source)));
+  const cloudKwh = state.totals?.hoymiles?.days.find((d) => d.key === day)?.kwh ?? null;
+  const totalKwh = dayData.kwh == null && cloudKwh == null ? null : (dayData.kwh ?? 0) + (cloudKwh ?? 0);
+  const view = {
+    total: { tone: "total", points, kwh: totalKwh },
+    solis: { tone: "", points: solis.map(([ts, ac]) => [ts, ac]), kwh: dayData.kwh },
+    // The cloud also reports zeros all night; those would stretch the chart.
+    hoymiles: { tone: "second", points: cloud.filter(([ts, w]) => w > 0 || (ts >= xMin && ts <= xMax)), kwh: cloudKwh },
+  }[source];
+  $("power-sub").textContent = view.kwh != null ? t("produced", {value:text(energy(view.kwh))}) : t("powerDay");
   lineChart($("power-chart"), {
-    points,
-    // Daylight window by default; widened if the data reaches further.
-    xMin: start + 5 * 3_600_000,
-    xMax: start + 20 * 3_600_000,
-    gapMs,
+    points: view.points, tone: view.tone, xMin, xMax,
+    gapMs: source === "hoymiles" ? cloudGapMs : Math.max(5 * 60_000, 3 * (state.live?.pollSeconds ?? 60) * 1000),
     yFormat: (w) => (w >= 1000 ? `${number.format(w / 1000)}k` : String(w)),
-    tip: ([ts, w, solis, micro]) => `<strong>${text(power(w))}</strong>${split ? `Solis ${text(power(solis))} · Hoymiles ${text(power(micro))}<br>` : ""}${time(ts)}`,
-    empty: day === today
+    tip: ([ts, w, a, b]) => `<strong>${text(power(w))}</strong>${source === "total" ? `Solis ${text(power(a))} · Hoymiles ${text(power(b))}<br>` : ""}${time(ts)}`,
+    empty: day === dayKey(new Date())
       ? t("emptyToday")
-      : kwh != null
-        ? t("noCurve", {value:text(energy(kwh))})
+      : view.kwh != null
+        ? t("noCurve", {value:text(energy(view.kwh))})
         : t("emptyDay"),
   });
   // Table: one row per 15 minutes keeps it readable.
@@ -460,6 +471,8 @@ async function refreshHistory() {
   } catch { /* the live status already reports a dead server */ }
 }
 
+document.querySelectorAll("[data-source]").forEach((b) =>
+  b.addEventListener("click", () => { powerSource = b.dataset.source; drawDay(); }));
 $("day-prev").addEventListener("click", () => { state.day = shiftDay(state.day, -1); renderDay(); });
 $("day-next").addEventListener("click", () => { state.day = shiftDay(state.day, 1); renderDay(); });
 $("energy-prev").addEventListener("click", () => {
@@ -473,7 +486,7 @@ $("energy-next").addEventListener("click", () => {
 document.querySelectorAll(".segmented button").forEach((b) =>
   b.addEventListener("click", () => { state.period = b.dataset.period; renderEnergy(); }));
 let resizeTimer;
-window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderEnergy(); renderDay(); drawStringHistory(); }, 150); });
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderEnergy(); drawDay(); drawStringHistory(); }, 150); });
 
 await refreshLive();
 await refreshHistory();

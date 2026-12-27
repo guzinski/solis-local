@@ -64,8 +64,7 @@ function emptyNote(container, message) {
   container.appendChild(note);
 }
 
-// Points are [ts, value], or [ts, total, first, second] to stack two parts.
-export function lineChart(container, { points, xMin, xMax, gapMs, yFormat, tip, empty }) {
+export function lineChart(container, { points, xMin, xMax, gapMs, yFormat, tip, empty, tone = "" }) {
   const { svg, inner } = frame(container, { top: 18, right: 10, bottom: 24, left: 40 });
   if (points.length) {
     xMin = Math.min(xMin, points[0][0]);
@@ -97,32 +96,22 @@ export function lineChart(container, { points, xMin, xMax, gapMs, yFormat, tip, 
   }
   segments.push(current);
   for (const seg of segments) {
-    const path = (pts, value) => pts.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(value(p)).toFixed(1)}`).join("");
-    const d = path(seg, (p) => p[2] ?? p[1]);
-    el("path", { class: "area", d: `${d}L${x(seg[seg.length - 1][0]).toFixed(1)},${inner.y1}L${x(seg[0][0]).toFixed(1)},${inner.y1}Z` }, svg);
-    el("path", { class: "line", d: seg.length > 1 ? d : `${d}l0.01,0` }, svg);
-    // The second part sits on top, only where it was measured.
-    for (let i = 0; i < seg.length; i++) {
-      if (seg[i][3] == null) continue;
-      const run = [];
-      while (i < seg.length && seg[i][3] != null) run.push(seg[i++]);
-      const edge = path(run, (p) => p[1]);
-      el("path", { class: "area second", d: `${edge}${path([...run].reverse(), (p) => p[2]).replace("M", "L")}Z` }, svg);
-      el("path", { class: "line second", d: run.length > 1 ? edge : `${edge}l0.01,0` }, svg);
-    }
+    const d = seg.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+    el("path", { class: `area ${tone}`, d: `${d}L${x(seg[seg.length - 1][0]).toFixed(1)},${inner.y1}L${x(seg[0][0]).toFixed(1)},${inner.y1}Z` }, svg);
+    el("path", { class: `line ${tone}`, d: seg.length > 1 ? d : `${d}l0.01,0` }, svg);
   }
 
   // One direct label: the day's peak.
   if (peak[1] > 0) {
     const px = x(peak[0]);
-    el("circle", { class: peak[3] == null ? "dot" : "dot second", cx: px, cy: y(peak[1]), r: 4 }, svg);
+    el("circle", { class: `dot ${tone}`, cx: px, cy: y(peak[1]), r: 4 }, svg);
     const label = el("text", { class: "label", x: px, y: y(peak[1]) - 9, "text-anchor": px < inner.x0 + 40 ? "start" : px > inner.x1 - 40 ? "end" : "middle" }, svg);
     label.textContent = `Peak ${peak[1] >= 1000 ? (peak[1] / 1000).toFixed(2) + " kW" : peak[1] + " W"}`;
   }
 
   // Hover: crosshair + dot + tooltip on the nearest reading.
   const cross = el("line", { class: "crosshair", y1: inner.y0, y2: inner.y1, visibility: "hidden" }, svg);
-  const dot = el("circle", { class: "dot", r: 5, visibility: "hidden" }, svg);
+  const dot = el("circle", { class: `dot ${tone}`, r: 5, visibility: "hidden" }, svg);
   const hit = el("rect", { x: inner.x0, y: 0, width: inner.x1 - inner.x0, height: inner.y1, fill: "transparent" }, svg);
   const move = (ev) => {
     const box = svg.getBoundingClientRect();
@@ -133,7 +122,7 @@ export function lineChart(container, { points, xMin, xMax, gapMs, yFormat, tip, 
     if (Math.abs(p[0] - ts) > gapMs) return leave();
     const px = x(p[0]), py = y(p[1]);
     cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
-    dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("class", p[3] == null ? "dot" : "dot second"); dot.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("visibility", "visible");
     const k = box.width / svg.viewBox.baseVal.width;
     showTip(tip(p), box.left + px * k, box.top + py * k);
   };
